@@ -14,6 +14,7 @@ class FakeCaudal:
     def __init__(self):
         self.requests: list[dict] = []
         self.status = 200
+        self.next_items: dict[str, list[dict]] | None = None
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -28,6 +29,10 @@ class FakeCaudal:
                 })
                 if fake.status != 200:
                     out, status = {"error": "nope"}, fake.status
+                elif url.path.endswith("/next") and fake.next_items is not None:
+                    params = dict(urllib.parse.parse_qsl(url.query))
+                    items = fake.next_items.get(params["src"], [])[:int(params["k"])]
+                    out, status = {"items": items, "asOf": "t"}, 200
                 elif url.path.endswith(("/next", "/focus")):
                     out, status = {"items": [{"id": "topic:a", "score": 1.234567}], "asOf": "t"}, 200
                 elif url.path.endswith("/pathways"):
