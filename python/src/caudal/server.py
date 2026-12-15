@@ -9,7 +9,9 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
+from typing import Iterable
 
+from caudal._recall import recall
 from caudal.errors import CaudalError, InvalidInput, Unauthorized, Unreachable
 
 
@@ -62,6 +64,16 @@ class Server:
     def next(self, space_id: str, src: str, k: int = 10) -> list[dict]:
         """What is linked from src now, best first: [{"id": ..., "score": ...}]."""
         return self._send("GET", "/next", params={"space": space_id, "src": src, "k": k})["items"]
+
+    def recall(self, space_id: str, *, user: str, topics: Iterable[str] = (),
+               k: int = 5, candidate_k: int = 50) -> list[dict]:
+        """Rank topic items by summed topic scores plus the user's own score.
+
+        Skip ids beginning with topic:. With no topic items, use the user's items.
+        Read up to max(k, candidate_k) neighbors per source before ranking; raise
+        candidate_k for larger memories. Equal scores are ordered by entity id.
+        """
+        return recall(self.next, space_id, user=user, topics=topics, k=k, candidate_k=candidate_k)
 
     def focus(self, space_id: str, k: int = 10) -> list[dict]:
         """What matters most in the whole space now, best first."""

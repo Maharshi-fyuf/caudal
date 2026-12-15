@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
 
+from caudal._recall import recall
 from caudal.errors import InvalidInput
 
 BUCKET_SECONDS = 30
@@ -371,6 +372,16 @@ class Store:
 
     def next(self, space_id: str, src: str, k: int = 10) -> list[dict]:
         return next_hops(self._read(space_id, src), src, k, self.bucket())
+
+    def recall(self, space_id: str, *, user: str, topics: Iterable[str] = (),
+               k: int = 5, candidate_k: int = 50) -> list[dict]:
+        """Rank topic items by summed topic scores plus the user's own score.
+
+        Skip ids beginning with topic:. With no topic items, use the user's items.
+        Read up to max(k, candidate_k) neighbors per source before ranking; raise
+        candidate_k for larger memories. Equal scores are ordered by entity id.
+        """
+        return recall(self.next, space_id, user=user, topics=topics, k=k, candidate_k=candidate_k)
 
     def focus(self, space_id: str, k: int = 10) -> list[dict]:
         return focus(self._read(space_id), k, self.bucket())
