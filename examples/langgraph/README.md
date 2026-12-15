@@ -22,8 +22,8 @@ These are the conventions the [benchmark](../../benchmark/RESULTS.md) measured. 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and Claude API credentials: `ant auth login`, or set `ANTHROPIC_API_KEY`.
 
 ```bash
-uv run examples/langgraph/agent.py          # a scripted chat that switches topics and comes back
-uv run examples/langgraph/agent.py --chat   # talk to it yourself
+uv run --with ./python examples/langgraph/agent.py          # a scripted chat
+uv run --with ./python examples/langgraph/agent.py --chat   # talk to it yourself
 ```
 
 The scripted chat compares two strollers, chooses one, talks about cars for three turns, then asks "Back to the strollers: how much did the one I liked weigh?". From a real run:
@@ -48,6 +48,11 @@ The Caudal parts are two small functions in [agent.py](agent.py):
 - `record()` sends one event from the user to each entity, plus one between each pair of entities named together. Those pair events are what let `next()` from a topic find its items.
 - `pick()` chooses the turns.
 
+When a message names a topic rather than an item, the example uses
+`mem.recall(space, user=USER, topics=topics, k=1)` to combine the topic links with
+the user's preference. The run commands above use the checkout's Python package
+so the example can use this helper before it is released on PyPI.
+
 For a chat, a 2-minute half-life worked best in the benchmark: `CAUDAL_HALF_LIFE=2m`.
 
 The entity ids come from the model, so the same thing can get two ids ("product:koala" and "product:koala-trek"). The extraction prompt shows the model the ids Caudal already has, so it can reuse them.
@@ -57,5 +62,5 @@ The entity ids come from the model, so the same thing can get two ids ("product:
 The tests use fake models, so they need no API key:
 
 ```bash
-uv run --with pytest --with caudal --with langgraph --with anthropic pytest examples/langgraph
+uv run --with pytest --with ./python --with langgraph --with anthropic pytest examples/langgraph
 ```

@@ -16,8 +16,10 @@ For each user message the graph runs three steps:
 Caudal runs embedded (no server): it saves to ~/.caudal/caudal.db, or CAUDAL_DB.
 Set CAUDAL_URL to use a Caudal server instead; nothing else changes.
 
-    uv run agent.py          # a scripted chat that switches topics and comes back
-    uv run agent.py --chat   # talk to it yourself
+From the repository root, using the checkout's Python package:
+
+    uv run --with ./python examples/langgraph/agent.py
+    uv run --with ./python examples/langgraph/agent.py --chat
 """
 
 from __future__ import annotations
@@ -80,14 +82,17 @@ def build(mem: caudal.Store | caudal.Server, models: Models):
         the user's top item. Ties go to the higher topic score plus the user's own
         score, which is what makes a stated choice ("I like X best") win."""
         space = state["space"]
-        mine = {i["id"]: i["score"] for i in mem.next(space, USER, k=50)}
-        linked = {}
-        for topic in state["topics"]:
-            linked.update({i["id"]: i["score"] for i in mem.next(space, topic, k=20)})
         named = [e for e in state["turns"][-1]["entities"] if not e.startswith("topic:")]
-        candidates = named or [e for e in linked if not e.startswith("topic:")] \
-            or [e for e in mine if not e.startswith("topic:")]
-        top = max(candidates, key=lambda e: linked.get(e, 0.0) + mine.get(e, 0.0), default=None)
+        if named:
+            mine = {i["id"]: i["score"] for i in mem.next(space, USER, k=50)}
+            linked = {}
+            for topic in state["topics"]:
+                for item in mem.next(space, topic, k=50):
+                    linked[item["id"]] = linked.get(item["id"], 0.0) + item["score"]
+            top = max(named, key=lambda e: linked.get(e, 0.0) + mine.get(e, 0.0))
+        else:
+            items = mem.recall(space, user=USER, topics=state["topics"], k=1)
+            top = items[0]["id"] if items else None
         earlier = state["turns"][:-1]  # the new message goes into the prompt on its own
         return {"context": pick(earlier, top)}
 
