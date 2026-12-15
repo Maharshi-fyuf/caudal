@@ -44,12 +44,43 @@ A space is a separate memory, such as one per user, chat or project. Entity ids 
 |---|---|
 | `events(space, events)` | Record events. Each one is `{"src", "dst"}`, plus `intensity` (default 1) and `type` if you want them. |
 | `next(space, src, k=10)` | What is linked from `src` now, best first. |
+| `recall(space, user=..., topics=(), k=5, candidate_k=50)` | Topic items ranked by the sum of their topic scores plus the user's own score. With no topic items, use the user's items. |
 | `focus(space, k=10)` | What matters most in the whole space now. |
 | `modulate(space, [{"entity", "attention"}])` | Turn an entity down (`0.05`) or up (`2`). The change fades over the next events. `1.0` removes it. |
 | `pathways(space, start, k=5, mode="balanced")` | Paths of several steps from `start`, such as `user:me → topic:strollers → product:koala`. `mode` is `fast`, `balanced` or `deep`. |
 | `delete(space)` | Delete a space and everything in it. |
 
 Errors are `caudal.CaudalError`. Its subclasses are `InvalidInput` (a bad call, also a `ValueError`), `Unreachable` and `Unauthorized`.
+
+## Recall a user's choice within a topic
+
+A user can choose an item without naming its topic: "I like the Koala best".
+The topic's links alone may still tie. `recall()` adds the user's score so the
+choice wins, without bringing in unrelated items the user cares about more.
+
+```python
+import caudal
+
+mem = caudal.connect()
+mem.events("shopping", [
+    {"src": "topic:strollers", "dst": "product:brisa"},
+    {"src": "topic:strollers", "dst": "product:koala"},
+    {"src": "user:me", "dst": "product:koala", "intensity": 2},
+])
+mem.recall("shopping", user="user:me", topics=["topic:strollers"], k=1)
+# [{'id': 'product:koala', 'score': 3.0}]
+```
+
+Scores from distinct topics add together; repeated topic ids count once. Items
+whose ids start with `topic:` are excluded, following the LangGraph example's
+entity convention. If the topics have no items (or `topics` is empty), recall
+falls back to the user's items. Ties are ordered by entity id.
+
+Recall reads up to `max(k, candidate_k)` neighbors from the user and each topic,
+then ranks those candidates. A score outside those fetched neighbors cannot
+contribute. Increase `candidate_k` for larger memories. Both limits must be
+positive. This helper uses only `next()`, so it works on `Store` and `Server`
+without a new server endpoint.
 
 ## Embedded or server
 
